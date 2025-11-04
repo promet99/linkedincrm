@@ -1,5 +1,13 @@
+const MESSAGE_LIST_SELECTOR = "#message-list-ember3";
+const INBOX_LIST_SELECTOR =
+  "#main > div > div.scaffold-layout__list-detail-inner.scaffold-layout__list-detail-inner--grow > div.scaffold-layout__list.msg__list > div.relative.display-flex.justify-center.flex-column.overflow-hidden.msg-conversations-container--inbox-shortcuts > ul";
+const THREAD_LINK_SELECTOR =
+  "div.entry-point > div.msg-conversation-listitem__link.msg-conversations-container__convo-item-link.pl3";
+
 // ✅ 대기
-function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+function sleep(ms) {
+  return new Promise((r) => setTimeout(r, ms));
+}
 
 // ✅ 맨 위까지 스크롤 (전체 로드)
 async function scrollToTop(el, delay = 600, maxTries = 40) {
@@ -28,30 +36,35 @@ async function scrollToTop(el, delay = 600, maxTries = 40) {
 
 // ✅ 메시지 파싱
 function parseLinkedinMsgs(parentEl) {
-  return Array.from(parentEl.querySelectorAll("li.msg-s-message-list__event")).map(el => {
-    const sender = el.querySelector(".msg-s-message-group__name")?.textContent.trim();
+  return Array.from(parentEl.querySelectorAll("li.msg-s-message-list__event"))
+    .map((el) => {
+      const sender = el.querySelector(".msg-s-message-group__name")?.textContent
+        .trim();
 
-    // time 태그 여러 개 처리
-    const times = [...el.querySelectorAll("time")].map(t => t.textContent.trim());
-    let date = null, time = null;
+      // time 태그 여러 개 처리
+      const times = [...el.querySelectorAll("time")].map((t) =>
+        t.textContent.trim()
+      );
+      let date = null, time = null;
 
-    if (times.length === 1) {
-      // 기본 케이스 (시간만 있는 경우)
-      time = times[0];
-    } else if (times.length >= 2) {
-      // 날짜 + 시간 케이스
-      date = times[0];
-      time = times[1];
-    }
+      if (times.length === 1) {
+        // 기본 케이스 (시간만 있는 경우)
+        time = times[0];
+      } else if (times.length >= 2) {
+        // 날짜 + 시간 케이스
+        date = times[0];
+        time = times[1];
+      }
 
-    const message = el.querySelector(".msg-s-event-listitem__body")?.textContent.trim();
+      const message = el.querySelector(".msg-s-event-listitem__body")
+        ?.textContent.trim();
 
-    return { sender, date, time, message };
-  });
+      return { sender, date, time, message };
+    });
 }
 
 // ✅ 실행 함수
-async function fetchAllLinkedinMsgs(listSelector = "#message-list-ember3") {
+async function fetchAllLinkedinMsgs(listSelector = MESSAGE_LIST_SELECTOR) {
   const list = document.querySelector(listSelector);
   if (!list) {
     console.error("리스트 못찾음");
@@ -64,16 +77,15 @@ async function fetchAllLinkedinMsgs(listSelector = "#message-list-ember3") {
   return msgs;
 }
 
-
 function fillPrevValues(msgs) {
   let lastSender = null;
   let lastDate = null;
   let lastTime = null;
 
-  return msgs.map(m => {
+  return msgs.map((m) => {
     if (!m.sender) m.sender = lastSender;
-    if (!m.date)   m.date   = lastDate;
-    if (!m.time)   m.time   = lastTime;
+    if (!m.date) m.date = lastDate;
+    if (!m.time) m.time = lastTime;
 
     lastSender = m.sender;
     lastDate = m.date;
@@ -92,7 +104,7 @@ function extractProfileInfo(root = document) {
     ?.textContent.trim() ?? null;
 
   const profile_url = root.querySelector(
-    ".artdeco-entity-lockup__title a[href]"
+    ".artdeco-entity-lockup__title a[href]",
   )?.getAttribute("href") ?? null;
 
   return { name, intro, profile_url };
@@ -100,8 +112,8 @@ function extractProfileInfo(root = document) {
 
 // ✅ 대화 전체를 { profile, msg } 형태로 반환
 async function extractLinkedinConversation({
-  listSelector = "#message-list-ember3",
-  profileRoot = document
+  listSelector = MESSAGE_LIST_SELECTOR,
+  profileRoot = document,
 } = {}) {
   const list = document.querySelector(listSelector);
   if (!list) {
@@ -117,11 +129,13 @@ async function extractLinkedinConversation({
   return { profile, msg, crawled_at };
 }
 
-
 // fillPrevValues(await fetchAllLinkedinMsgs("#message-list-ember3"));
 
 // ✅ 특정 셀렉터가 등장할 때까지 대기
-async function waitForSelector(selector, { timeout = 6000, interval = 100 } = {}) {
+async function waitForSelector(
+  selector,
+  { timeout = 6000, interval = 100 } = {},
+) {
   const start = Date.now();
   while (Date.now() - start < timeout) {
     const el = document.querySelector(selector);
@@ -135,11 +149,12 @@ async function waitForSelector(selector, { timeout = 6000, interval = 100 } = {}
 // ✅ 현재 페이지의 대화 목록에서 앞에서부터 N개 클릭→크롤링
 async function crawlFirstNConversations({
   count = 1,
-  inboxListSelector = "#main > div > div.scaffold-layout__list-detail-inner.scaffold-layout__list-detail-inner--grow > div.scaffold-layout__list.msg__list > div.relative.display-flex.justify-center.flex-column.overflow-hidden.msg-conversations-container--inbox-shortcuts > ul",
-  threadLinkSelector = "div.entry-point > div.msg-conversation-listitem__link.msg-conversations-container__convo-item-link.pl3",
-  messageListSelector = "#message-list-ember3",
+  offset = 0,
+  inboxListSelector = INBOX_LIST_SELECTOR,
+  threadLinkSelector = THREAD_LINK_SELECTOR,
+  messageListSelector = MESSAGE_LIST_SELECTOR,
   clickDelayMs = 800,
-  loadTimeoutMs = 8000
+  loadTimeoutMs = 8000,
 } = {}) {
   const list = document.querySelector(inboxListSelector);
   if (!list) {
@@ -153,8 +168,8 @@ async function crawlFirstNConversations({
     return [];
   }
 
-  // 첫 번째 li는 비어있는 슬롯이므로 제외하고 크롤링
-  const candidates = items.slice(1);
+  // 첫 번째 li는 비어있는 슬롯이므로 제외하고, 추가로 offset만큼 스킵
+  const candidates = items.slice(1 + offset);
   if (!candidates.length) {
     console.warn("사용 가능한 대화 항목이 없습니다. (첫 항목 제외 후)");
     return [];
@@ -175,11 +190,14 @@ async function crawlFirstNConversations({
     await sleep(clickDelayMs);
     await waitForSelector(messageListSelector, { timeout: loadTimeoutMs });
 
-    const convo = await extractLinkedinConversation({ listSelector: messageListSelector });
+    const convo = await extractLinkedinConversation({
+      listSelector: messageListSelector,
+    });
     // index는 원래 목록의 인덱스 기준으로 보고 (0은 비어있으므로 +1 보정)
-    results.push({ index: i + 1, ...convo });
+    results.push({ index: offset + i + 1, ...convo });
   }
 
   return results;
 }
 
+// await crawlFirstNConversations({ count: 5, offset: 3 })
