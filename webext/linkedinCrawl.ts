@@ -168,11 +168,8 @@ function extractProfileInfo(root = document) {
 }
 
 // ✅ 대화 전체를 { profile, msg } 형태로 반환
-async function extractLinkedinConversation({
-  listSelector = MESSAGE_LIST_SELECTOR,
-  profileRoot = document,
-} = {}) {
-  const list = document.querySelector<HTMLElement>(listSelector);
+async function extractLinkedinConversation({ profileRoot = document } = {}) {
+  const list = document.querySelector<HTMLElement>(MESSAGE_LIST_SELECTOR);
   if (!list) {
     console.error("리스트 못찾음");
     return { profile: null, msg: [] };
@@ -210,7 +207,7 @@ function getThreadLinkFromLi(li: Element): HTMLAnchorElement | null {
   );
 }
 
-const getChatListFromList = (list: Element) =>
+const getChatListFromList = (list: Element): HTMLLIElement[] =>
   Array.from(list.querySelectorAll(":scope > li"));
 
 // ✅ 현재 페이지의 대화 목록에서 앞에서부터 N개 클릭→크롤링
@@ -239,19 +236,9 @@ async function crawlFirstNConversations({ count = 1, offset = 0 } = {}) {
 
   for (let i = 0; i < take; i++) {
     const li = targetLis[i];
-    const link = getThreadLinkFromLi(li);
-    if (!link) {
-      console.warn(`링크를 찾을 수 없어 건너뜀: index=${i}`);
-      continue;
-    }
+    await openConversationLi(li);
 
-    link.click();
-    await sleep(CLICK_DELAY_MS);
-    await waitForSelector(MESSAGE_LIST_SELECTOR, { timeout: LOAD_TIMEOUT_MS });
-
-    const convo = await extractLinkedinConversation({
-      listSelector: MESSAGE_LIST_SELECTOR,
-    });
+    const convo = await extractLinkedinConversation();
     // index는 원래 목록의 인덱스 기준으로 보고 (0은 비어있으므로 +1 보정)
     results.push({ index: offset + i + 1, ...convo });
   }
@@ -328,19 +315,14 @@ async function findConversationByNameAndProfileUrl({
       const opened = await openConversationLi(li);
       if (!opened) continue;
 
-      const { profile } = await extractLinkedinConversation({
-        listSelector: MESSAGE_LIST_SELECTOR,
-      });
-      const url = profile?.profile_url || "";
+      const convo = await extractLinkedinConversation();
+      const url = convo.profile?.profile_url || "";
       if (
         url &&
         (url === profileUrlSubstring || url.includes(profileUrlSubstring))
       ) {
         // 매칭 성공 → 전체 대화 반환
-        const convo = await extractLinkedinConversation({
-          listSelector: MESSAGE_LIST_SELECTOR,
-        });
-        return { matched: true, element: li, conversation: convo } as const;
+        return { matched: true, element: li, conversation: convo };
       }
       // 불일치 → 계속 탐색
     }
@@ -367,7 +349,7 @@ async function findConversationByNameAndProfileUrl({
  * @returns 크롤링한 대화배열 [{ index, profile, msg, crawled_at }]
  */
 async function crawlConversationFromElement(
-  elementToStartFrom?: HTMLElement,
+  elementToStartFrom?: HTMLLIElement,
   count = 1,
   skipStartFromElement = true
 ) {
@@ -397,31 +379,23 @@ async function crawlConversationFromElement(
   }
 
   // 어디서부터 시작할지
-  const sliceStart = skipStartFromElement ? startIndex + 1 : startIndex;
-  const targetLis = lis.slice(sliceStart, sliceStart + count);
+  const offset = skipStartFromElement ? startIndex + 1 : startIndex;
+
+  const targetLis = lis.slice(offset, offset + count);
   if (!targetLis.length) {
-    console.warn("크롤링할 li가 없습니다. sliceStart:", sliceStart);
+    console.warn("크롤링할 li가 없습니다. sliceStart:", offset);
     return [];
   }
 
+  const take = Math.min(count, targetLis.length);
   const results = [];
 
-  for (let i = 0; i < targetLis.length; i++) {
+  for (let i = 0; i < take; i++) {
     const li = targetLis[i];
-    const link = getThreadLinkFromLi(li);
-    if (!link) {
-      console.warn(`링크를 찾을 수 없어 건너뜀: index=${sliceStart + i}`);
-      continue;
-    }
-    link.click();
-    await sleep(CLICK_DELAY_MS); // 기본 딜레이
-    await waitForSelector(MESSAGE_LIST_SELECTOR, { timeout: LOAD_TIMEOUT_MS });
+    await openConversationLi(li);
 
-    const convo = await extractLinkedinConversation({
-      listSelector: MESSAGE_LIST_SELECTOR,
-    });
-    // index는 ul 내의 실제 순서
-    results.push({ index: sliceStart + i + 1, ...convo });
+    const convo = await extractLinkedinConversation();
+    results.push({ index: offset + i + 1, ...convo });
   }
   return results;
 }
