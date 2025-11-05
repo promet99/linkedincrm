@@ -2,11 +2,10 @@
 
 ## TODO
 
-- when crawl get id (profile link), since name is not reliable (nor unique )
-- scroll msglist to load older msg (INBOX_LIST_SELECTOR)
-- save result to json or something
-- change relative time(yesterday, Friday) into absolute time. use `chrono-node`
 - 크롤링하다가 이어서 크롤링 가능하게.
+  - 특정 이름을 받으면 그 이름 찾고, 거기부터 다시 크롤링하기.
+- ui, set offset and count for crawling.
+  - ui랑 소통 가능하게
 
 ## workflow
 
