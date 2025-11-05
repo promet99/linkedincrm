@@ -4,6 +4,9 @@ const INBOX_LIST_SELECTOR =
 const THREAD_LINK_SELECTOR =
   "div.entry-point > div.msg-conversation-listitem__link.msg-conversations-container__convo-item-link.pl3";
 
+const CLICK_DELAY_MS = 800;
+const LOAD_TIMEOUT_MS = 8000;
+
 // ✅ 대기
 const sleep = (ms: number): Promise<void> => {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -207,40 +210,35 @@ function getThreadLinkFromLi(li: Element): HTMLAnchorElement | null {
   );
 }
 
+const getChatListFromList = (list: Element) =>
+  Array.from(list.querySelectorAll(":scope > li"));
+
 // ✅ 현재 페이지의 대화 목록에서 앞에서부터 N개 클릭→크롤링
-async function crawlFirstNConversations({
-  count = 1,
-  offset = 0,
-  inboxListSelector = INBOX_LIST_SELECTOR,
-  threadLinkSelector = THREAD_LINK_SELECTOR,
-  messageListSelector = MESSAGE_LIST_SELECTOR,
-  clickDelayMs = 800,
-  loadTimeoutMs = 8000,
-} = {}) {
-  const list = document.querySelector(inboxListSelector);
+async function crawlFirstNConversations({ count = 1, offset = 0 } = {}) {
+  const list = document.querySelector(INBOX_LIST_SELECTOR);
   if (!list) {
-    console.error("대화 목록 UL을 찾을 수 없습니다.", inboxListSelector);
+    console.error("대화 목록 UL을 찾을 수 없습니다.", INBOX_LIST_SELECTOR);
     return [];
   }
 
-  const items = Array.from(list.querySelectorAll(":scope > li"));
+  const items = getChatListFromList(list);
   if (!items.length) {
     console.warn("대화 항목(li)이 없습니다.");
     return [];
   }
 
   // 첫 번째 li는 비어있는 슬롯이므로 제외하고, 추가로 offset만큼 스킵
-  const candidates = items.slice(1 + offset);
-  if (!candidates.length) {
+  const targetLis = items.slice(1 + offset);
+  if (!targetLis.length) {
     console.warn("사용 가능한 대화 항목이 없습니다. (첫 항목 제외 후)");
     return [];
   }
 
-  const take = Math.min(count, candidates.length);
+  const take = Math.min(count, targetLis.length);
   const results = [];
 
   for (let i = 0; i < take; i++) {
-    const li = candidates[i];
+    const li = targetLis[i];
     const link = getThreadLinkFromLi(li);
     if (!link) {
       console.warn(`링크를 찾을 수 없어 건너뜀: index=${i}`);
@@ -248,11 +246,11 @@ async function crawlFirstNConversations({
     }
 
     link.click();
-    await sleep(clickDelayMs);
-    await waitForSelector(messageListSelector, { timeout: loadTimeoutMs });
+    await sleep(CLICK_DELAY_MS);
+    await waitForSelector(MESSAGE_LIST_SELECTOR, { timeout: LOAD_TIMEOUT_MS });
 
     const convo = await extractLinkedinConversation({
-      listSelector: messageListSelector,
+      listSelector: MESSAGE_LIST_SELECTOR,
     });
     // index는 원래 목록의 인덱스 기준으로 보고 (0은 비어있으므로 +1 보정)
     results.push({ index: offset + i + 1, ...convo });
@@ -279,51 +277,36 @@ function getConversationNameFromLi(li: Element): string | null {
 
 function findLisByName(ul: Element, name: string): HTMLLIElement[] {
   const matches: HTMLLIElement[] = [];
-  ul.querySelectorAll(":scope > li").forEach((e) => {
+  getChatListFromList(ul).forEach((e) => {
     const text = getConversationNameFromLi(e);
     if (text === name) matches.push(e as HTMLLIElement);
   });
   return matches;
 }
 
-async function openConversationLi(
-  li: HTMLLIElement,
-  {
-    messageListSelector = MESSAGE_LIST_SELECTOR,
-    clickDelayMs = 800,
-    loadTimeoutMs = 8000,
-  } = {}
-) {
+async function openConversationLi(li: HTMLLIElement) {
   const link = getThreadLinkFromLi(li);
   if (!link) return false;
   link.click();
-  await sleep(clickDelayMs);
-  await waitForSelector(messageListSelector, { timeout: loadTimeoutMs });
+  await sleep(CLICK_DELAY_MS);
+  await waitForSelector(MESSAGE_LIST_SELECTOR, { timeout: LOAD_TIMEOUT_MS });
   return true;
 }
 
-async function openConversationByNameAndVerifyProfile({
+async function findConversationByNameAndProfileUrl({
   name,
-  expectedProfileUrlSubstring,
-  inboxListSelector = INBOX_LIST_SELECTOR,
-  messageListSelector = MESSAGE_LIST_SELECTOR,
+  profileUrlSubstring,
   scrollDelayMs = 500,
   maxScrollRounds = 20,
-  clickDelayMs = 800,
-  loadTimeoutMs = 8000,
 }: {
   name: string;
-  expectedProfileUrlSubstring: string; // 전체 URL 또는 고유 슬러그 일부
-  inboxListSelector?: string;
-  messageListSelector?: string;
+  profileUrlSubstring: string; // 전체 URL 또는 고유 슬러그 일부
   scrollDelayMs?: number;
   maxScrollRounds?: number;
-  clickDelayMs?: number;
-  loadTimeoutMs?: number;
 }) {
-  const ul = document.querySelector<HTMLElement>(inboxListSelector);
+  const ul = document.querySelector<HTMLElement>(INBOX_LIST_SELECTOR);
   if (!ul) {
-    console.error("대화 목록 UL을 찾을 수 없습니다.", inboxListSelector);
+    console.error("대화 목록 UL을 찾을 수 없습니다.", INBOX_LIST_SELECTOR);
     return { matched: false, reason: "inbox_not_found" } as const;
   }
 
@@ -342,25 +325,20 @@ async function openConversationByNameAndVerifyProfile({
       if (visitedIds.has(id)) continue;
       visitedIds.add(id);
 
-      const opened = await openConversationLi(li, {
-        messageListSelector,
-        clickDelayMs,
-        loadTimeoutMs,
-      });
+      const opened = await openConversationLi(li);
       if (!opened) continue;
 
       const { profile } = await extractLinkedinConversation({
-        listSelector: messageListSelector,
+        listSelector: MESSAGE_LIST_SELECTOR,
       });
       const url = profile?.profile_url || "";
       if (
         url &&
-        (url === expectedProfileUrlSubstring ||
-          url.includes(expectedProfileUrlSubstring))
+        (url === profileUrlSubstring || url.includes(profileUrlSubstring))
       ) {
         // 매칭 성공 → 전체 대화 반환
         const convo = await extractLinkedinConversation({
-          listSelector: messageListSelector,
+          listSelector: MESSAGE_LIST_SELECTOR,
         });
         return { matched: true, element: li, conversation: convo } as const;
       }
@@ -381,4 +359,92 @@ async function openConversationByNameAndVerifyProfile({
   return { matched: false, reason: "not_found_or_not_matched" } as const;
 }
 
-export { crawlFirstNConversations, openConversationByNameAndVerifyProfile };
+/**
+ * 크롤링을 시작할 대화 항목(li element)에서부터, 다음 count개 대화를 순서대로 클릭하여 크롤링한다.
+ * @param elementToStartFrom - 크롤링을 시작할 ul > li element
+ * @param count - 크롤링할 대화 개수 (기본값 1)
+ * @param skipStartFromElement - true면 elementToStartFrom 바로 다음부터 시작, false면 해당 element 포함해서 시작
+ * @returns 크롤링한 대화배열 [{ index, profile, msg, crawled_at }]
+ */
+async function crawlConversationFromElement(
+  elementToStartFrom?: HTMLElement,
+  count = 1,
+  skipStartFromElement = true
+) {
+  // 만약 elementToStartFrom가 undefined이면 첫번째 ul > li에서 시작
+  const ul = document.querySelector<HTMLElement>(INBOX_LIST_SELECTOR);
+  if (!ul) {
+    console.error("부모 ul을 찾을 수 없습니다.");
+    return [];
+  }
+
+  const lis = getChatListFromList(ul);
+  if (!lis.length) {
+    console.warn("li 리스트가 없습니다.");
+    return [];
+  }
+
+  let startIndex: number;
+
+  if (elementToStartFrom) {
+    startIndex = lis.indexOf(elementToStartFrom);
+    if (startIndex === -1) {
+      console.error("elementToStartFrom가 ul의 자식 li가 아닙니다.");
+      return [];
+    }
+  } else {
+    startIndex = 0;
+  }
+
+  // 어디서부터 시작할지
+  const sliceStart = skipStartFromElement ? startIndex + 1 : startIndex;
+  const targetLis = lis.slice(sliceStart, sliceStart + count);
+  if (!targetLis.length) {
+    console.warn("크롤링할 li가 없습니다. sliceStart:", sliceStart);
+    return [];
+  }
+
+  const results = [];
+
+  for (let i = 0; i < targetLis.length; i++) {
+    const li = targetLis[i];
+    const link = getThreadLinkFromLi(li);
+    if (!link) {
+      console.warn(`링크를 찾을 수 없어 건너뜀: index=${sliceStart + i}`);
+      continue;
+    }
+    link.click();
+    await sleep(CLICK_DELAY_MS); // 기본 딜레이
+    await waitForSelector(MESSAGE_LIST_SELECTOR, { timeout: LOAD_TIMEOUT_MS });
+
+    const convo = await extractLinkedinConversation({
+      listSelector: MESSAGE_LIST_SELECTOR,
+    });
+    // index는 ul 내의 실제 순서
+    results.push({ index: sliceStart + i + 1, ...convo });
+  }
+  return results;
+}
+
+// async function continueCrawlingConversationFromName({
+//   name,
+//   profileUrlSubstring,
+// }: {
+//   name: string;
+//   profileUrlSubstring: string;
+// }) {
+//   const { matched, element, conversation } =
+//     await findConversationByNameAndProfileUrl({
+//       name,
+//       profileUrlSubstring,
+//     });
+//   if (!matched)
+//     return { success: false, reason: "not_found_or_not_matched" } as const;
+
+//   crawlFirstNConversations({ count, offset });
+//   count = 1,
+//   offset = 0,
+
+// }
+
+export { crawlFirstNConversations, findConversationByNameAndProfileUrl };
