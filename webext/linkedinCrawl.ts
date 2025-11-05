@@ -5,12 +5,16 @@ const THREAD_LINK_SELECTOR =
   "div.entry-point > div.msg-conversation-listitem__link.msg-conversations-container__convo-item-link.pl3";
 
 // ✅ 대기
-function sleep(ms) {
-  return new Promise((r) => setTimeout(r, ms));
-}
+const sleep = (ms: number): Promise<void> => {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+};
 
 // ✅ 맨 위까지 스크롤 (전체 로드)
-async function scrollToTop(el, delay = 600, maxTries = 40) {
+async function scrollToTop(
+  el: HTMLElement,
+  delay: number = 600,
+  maxTries: number = 40
+) {
   let tries = 0;
   let stableCount = 0;
   while (tries < maxTries) {
@@ -35,52 +39,73 @@ async function scrollToTop(el, delay = 600, maxTries = 40) {
 }
 
 // ✅ 메시지 파싱
-function parseLinkedinMsgs(parentEl) {
-  return Array.from(parentEl.querySelectorAll("li.msg-s-message-list__event"))
-    .map((el) => {
-      const sender = el.querySelector(".msg-s-message-group__name")?.textContent
-        .trim();
+function parseLinkedinMsgs(parentEl: HTMLElement): {
+  sender?: string;
+  date?: string;
+  time?: string;
+  message?: string;
+}[] {
+  return Array.from(
+    parentEl.querySelectorAll("li.msg-s-message-list__event")
+  ).map((el) => {
+    const sender = el
+      .querySelector<HTMLDivElement>(".msg-s-message-group__name")
+      ?.textContent.trim();
 
-      // time 태그 여러 개 처리
-      const times = [...el.querySelectorAll("time")].map((t) =>
-        t.textContent.trim()
-      );
-      let date = null, time = null;
+    // time 태그 여러 개 처리
+    const times = Array.from(el.querySelectorAll("time")).map((t) =>
+      t.textContent.trim()
+    );
+    let date = null,
+      time = null;
 
-      if (times.length === 1) {
-        // 기본 케이스 (시간만 있는 경우)
-        time = times[0];
-      } else if (times.length >= 2) {
-        // 날짜 + 시간 케이스
-        date = times[0];
-        time = times[1];
-      }
+    if (times.length === 1) {
+      // 기본 케이스 (시간만 있는 경우)
+      time = times[0];
+    } else if (times.length >= 2) {
+      // 날짜 + 시간 케이스
+      date = times[0];
+      time = times[1];
+    }
 
-      const message = el.querySelector(".msg-s-event-listitem__body")
-        ?.textContent.trim();
+    const message = el
+      .querySelector(".msg-s-event-listitem__body")
+      ?.textContent.trim();
 
-      return { sender, date, time, message };
-    });
+    return {
+      sender: sender ?? undefined,
+      date: date ?? undefined,
+      time: time ?? undefined,
+      message: message ?? undefined,
+    };
+  });
 }
 
 // ✅ 실행 함수
 async function fetchAllLinkedinMsgs(listSelector = MESSAGE_LIST_SELECTOR) {
-  const list = document.querySelector(listSelector);
+  const list = document.querySelector<HTMLElement>(listSelector);
   if (!list) {
     console.error("리스트 못찾음");
     return;
   }
 
-  await scrollToTop(list);
+  await scrollToTop(list as HTMLElement);
   const msgs = parseLinkedinMsgs(list);
   console.log(msgs);
   return msgs;
 }
 
-function fillPrevValues(msgs) {
-  let lastSender = null;
-  let lastDate = null;
-  let lastTime = null;
+function fillPrevValues(
+  msgs: {
+    sender?: string;
+    date?: string;
+    time?: string;
+    message?: string;
+  }[]
+) {
+  let lastSender: string | undefined = undefined;
+  let lastDate: string | undefined = undefined;
+  let lastTime: string | undefined = undefined;
 
   return msgs.map((m) => {
     if (!m.sender) m.sender = lastSender;
@@ -97,15 +122,20 @@ function fillPrevValues(msgs) {
 
 // ✅ 프로필 정보 추출 (이름/자기소개/프로필 URL)
 function extractProfileInfo(root = document) {
-  const name = root.querySelector(".artdeco-entity-lockup__title span.truncate")
-    ?.textContent.trim() ?? null;
+  const name =
+    root
+      .querySelector(".artdeco-entity-lockup__title span.truncate")
+      ?.textContent.trim() ?? null;
 
-  const intro = root.querySelector(".artdeco-entity-lockup__subtitle div")
-    ?.textContent.trim() ?? null;
+  const intro =
+    root
+      .querySelector(".artdeco-entity-lockup__subtitle div")
+      ?.textContent.trim() ?? null;
 
-  const profile_url = root.querySelector(
-    ".artdeco-entity-lockup__title a[href]",
-  )?.getAttribute("href") ?? null;
+  const profile_url =
+    root
+      .querySelector(".artdeco-entity-lockup__title a[href]")
+      ?.getAttribute("href") ?? null;
 
   return { name, intro, profile_url };
 }
@@ -115,7 +145,7 @@ async function extractLinkedinConversation({
   listSelector = MESSAGE_LIST_SELECTOR,
   profileRoot = document,
 } = {}) {
-  const list = document.querySelector(listSelector);
+  const list = document.querySelector<HTMLElement>(listSelector);
   if (!list) {
     console.error("리스트 못찾음");
     return { profile: null, msg: [] };
@@ -133,8 +163,8 @@ async function extractLinkedinConversation({
 
 // ✅ 특정 셀렉터가 등장할 때까지 대기
 async function waitForSelector(
-  selector,
-  { timeout = 6000, interval = 100 } = {},
+  selector: string,
+  { timeout = 6000, interval = 100 } = {}
 ) {
   const start = Date.now();
   while (Date.now() - start < timeout) {
@@ -180,7 +210,9 @@ async function crawlFirstNConversations({
 
   for (let i = 0; i < take; i++) {
     const li = candidates[i];
-    const link = li.querySelector(threadLinkSelector) || li.querySelector("a");
+    const link =
+      li.querySelector<HTMLAnchorElement>(threadLinkSelector) ||
+      li.querySelector<HTMLAnchorElement>("a");
     if (!link) {
       console.warn(`링크를 찾을 수 없어 건너뜀: index=${i}`);
       continue;
