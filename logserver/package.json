@@ -7,7 +7,7 @@
   "type": "module",
   "main": "index.js",
   "scripts": {
-    "server": "node server.js"
+    "server": "node server/index.js"
   },
   "dependencies": {
     "chrono-node": "^2.9.0",
