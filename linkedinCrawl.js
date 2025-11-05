@@ -1,4 +1,4 @@
-const MESSAGE_LIST_SELECTOR = "#message-list-ember3";
+const MESSAGE_LIST_SELECTOR = ".msg-s-message-list.scrollable";
 const INBOX_LIST_SELECTOR =
   "#main > div > div.scaffold-layout__list-detail-inner.scaffold-layout__list-detail-inner--grow > div.scaffold-layout__list.msg__list > div.relative.display-flex.justify-center.flex-column.overflow-hidden.msg-conversations-container--inbox-shortcuts > ul";
 const THREAD_LINK_SELECTOR =

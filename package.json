@@ -1,0 +1,16 @@
+{
+  "name": "linkedincrm",
+  "version": "1.0.0",
+  "description": "- when crawl get id (profile link), since name is not reliable (nor unique ) - scroll msglist to load older msg (INBOX_LIST_SELECTOR) - save result to json or something - change relative time(yesterday, Friday) into absolute time. use `chrono-node` - 크롤링하다가 이어서 크롤링 가능하게.",
+  "license": "ISC",
+  "author": "",
+  "type": "module",
+  "main": "index.js",
+  "scripts": {
+    "server": "node server.js"
+  },
+  "dependencies": {
+    "chrono-node": "^2.9.0",
+    "express": "^4.18.2"
+  }
+}
