@@ -11,6 +11,26 @@ const app = express();
 const PORT = process.env.PORT || 3030;
 const DB_PATH = path.join(__dirname, "db", "raw_chat.db");
 
+// Enable CORS for all routes
+app.use((req, res, next) => {
+    res.header("Access-Control-Allow-Origin", "*");
+    res.header(
+        "Access-Control-Allow-Methods",
+        "GET, POST, PUT, DELETE, OPTIONS",
+    );
+    res.header(
+        "Access-Control-Allow-Headers",
+        "Origin, X-Requested-With, Content-Type, Accept, Authorization",
+    );
+
+    // Handle preflight requests
+    if (req.method === "OPTIONS") {
+        return res.sendStatus(200);
+    }
+
+    next();
+});
+
 app.use(express.json());
 
 // API endpoint to process crawled data
@@ -37,7 +57,7 @@ app.post("/api/log", async (req, res) => {
         for (const datum of cleanedData) {
             await fs.appendFile(
                 DB_PATH,
-                JSON.stringify(datum) + ",\n",
+                JSON.stringify(datum) + "\n",
                 "utf-8",
             );
         }
