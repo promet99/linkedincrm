@@ -177,7 +177,7 @@ async function waitForSelector(
 }
 
 // ✅ 현재 페이지의 대화 목록에서 앞에서부터 N개 클릭→크롤링
-async function crawlFirstNConversations({
+export async function crawlFirstNConversations({
   count = 1,
   offset = 0,
   inboxListSelector = INBOX_LIST_SELECTOR,

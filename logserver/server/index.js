@@ -14,7 +14,7 @@ const DB_PATH = path.join(__dirname, "db", "raw_chat.db");
 app.use(express.json());
 
 // API endpoint to process crawled data
-app.post("/api/crawl", async (req, res) => {
+app.post("/api/log", async (req, res) => {
     try {
         let crawledData = req.body;
 
@@ -59,5 +59,5 @@ app.post("/api/crawl", async (req, res) => {
 
 app.listen(PORT, () => {
     console.log(`Server running on http://localhost:${PORT}`);
-    console.log(`POST /api/crawl to process crawled data`);
+    console.log(`POST /api/log to process crawled data`);
 });
