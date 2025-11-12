@@ -400,25 +400,30 @@ async function crawlConversationFromElement(
   return results;
 }
 
-// async function continueCrawlingConversationFromName({
-//   name,
-//   profileUrlSubstring,
-// }: {
-//   name: string;
-//   profileUrlSubstring: string;
-// }) {
-//   const { matched, element, conversation } =
-//     await findConversationByNameAndProfileUrl({
-//       name,
-//       profileUrlSubstring,
-//     });
-//   if (!matched)
-//     return { success: false, reason: "not_found_or_not_matched" } as const;
+async function continueCrawlingConversationFromName({
+  count = 1,
+  name,
+  profileUrlSubstring,
+}: {
+  count: number;
+  name: string;
+  profileUrlSubstring: string;
+}) {
+  const { matched, element, conversation } =
+    await findConversationByNameAndProfileUrl({
+      name,
+      profileUrlSubstring,
+    });
 
-//   crawlFirstNConversations({ count, offset });
-//   count = 1,
-//   offset = 0,
+  if (!matched) {
+    return { success: false, reason: "not_found_or_not_matched" } as const;
+  } else {
+    return crawlConversationFromElement(element, count);
+  }
+}
 
-// }
-
-export { crawlFirstNConversations, findConversationByNameAndProfileUrl };
+export {
+  crawlFirstNConversations,
+  findConversationByNameAndProfileUrl,
+  continueCrawlingConversationFromName,
+};
