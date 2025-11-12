@@ -1,34 +1,77 @@
-import { useState } from 'react';
-import reactLogo from '@/assets/react.svg';
-import wxtLogo from '/wxt.svg';
-import './App.css';
+import { useState } from "react";
+import "./App.css";
+import { sendMessage } from "@/msg";
 
 function App() {
-  const [count, setCount] = useState(0);
+  const [count, setCount] = useState(50);
+  const [offset, setOffset] = useState(0);
+
+  const [name, setName] = useState("");
+  const [profileUrlSubstring, setProfileUrlSubstring] = useState("");
 
   return (
-    <>
+    <div className="card">
+      <h1>
+        Crawl and Log
+      </h1>
       <div>
-        <a href="https://wxt.dev" target="_blank">
-          <img src={wxtLogo} className="logo" alt="WXT logo" />
-        </a>
-        <a href="https://react.dev" target="_blank">
-          <img src={reactLogo} className="logo react" alt="React logo" />
-        </a>
+        Count{" "}
+        <input
+          type="number"
+          value={count}
+          onChange={(e) => setCount(Number(e.target.value))}
+        />
       </div>
-      <h1>WXT + React</h1>
-      <div className="card">
-        <button onClick={() => setCount((count) => count + 1)}>
-          count is {count}
+      <div>
+        Offset{" "}
+        <input
+          type="number"
+          value={offset}
+          onChange={(e) => setOffset(Number(e.target.value))}
+        />
+      </div>
+      <div>
+        <button
+          onClick={() => {
+            sendMessage("crawlAndLog", { count: 3, offset: 0 });
+          }}
+        >
+          Crawl
         </button>
-        <p>
-          Edit <code>src/App.tsx</code> and save to test HMR
-        </p>
       </div>
-      <p className="read-the-docs">
-        Click on the WXT and React logos to learn more
-      </p>
-    </>
+      <hr />
+
+      <div>
+        <div>
+          name
+          <input
+            type="text"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+          />
+          <div>
+            url
+            <input
+              type="text"
+              value={profileUrlSubstring}
+              onChange={(e) => setProfileUrlSubstring(e.target.value)}
+            />
+          </div>
+        </div>
+
+        <button
+          onClick={() => {
+            sendMessage("continueCrawlAndLog", {
+              name,
+              profileUrlSubstring,
+              count,
+            });
+          }}
+        >
+          Continue Crawl
+        </button>
+      </div>
+    </div>
   );
 }
 
